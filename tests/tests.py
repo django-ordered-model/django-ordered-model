@@ -171,9 +171,9 @@ class ModelTestCase(TestCase):
 
 class OrderWithRespectToTests(TestCase):
     def setUp(self):
-        q1 = Question.objects.create()
+        self.q1 = q1 = Question.objects.create()
         q2 = Question.objects.create()
-        u0 = TestUser.objects.create()
+        self.u0 = u0 = TestUser.objects.create()
         self.q1_a1 = q1.answers.create(user=u0)
         self.q2_a1 = q2.answers.create(user=u0)
         self.q1_a2 = q1.answers.create(user=u0)
@@ -305,6 +305,34 @@ class OrderWithRespectToTests(TestCase):
                 (self.q1_a2.pk, 1),
                 (self.q2_a2.pk, 0),
                 (self.q2_a1.pk, 1),
+            ],
+        )
+
+    def test_save_unsaved_instance_with_wrt_assigned_after_init(self):
+        q3 = Question.objects.create()
+        # Mimics Django Admin inline instantiation where FK starts unset
+        # and is assigned later before save(), with both order=0 and order=None.
+        a_zero = Answer(order=0, user=self.u0)
+        a_zero.question = q3
+        a_zero.save()
+
+        a_none = Answer(order=None, user=self.u0)
+        a_none.question = q3
+        a_none.save()
+
+        self.assertSequenceEqual(
+            Answer.objects.filter(question=q3).values_list("pk", "order"),
+            [
+                (a_zero.pk, 0),
+                (a_none.pk, 1),
+            ],
+        )
+        # Existing groups must remain intact.
+        self.assertSequenceEqual(
+            Answer.objects.filter(question=self.q1).values_list("pk", "order"),
+            [
+                (self.q1_a1.pk, 0),
+                (self.q1_a2.pk, 1),
             ],
         )
 
