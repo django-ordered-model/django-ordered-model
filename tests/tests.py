@@ -1558,7 +1558,7 @@ class ChecksTest(SimpleTestCase):
 
     def test_builtin_manager_to_queryset(self):
         class TestModel(OrderedModel):
-            objects = OrderedModelQuerySet.as_manager()
+            objects = models.Manager.from_queryset(OrderedModelQuerySet)()
 
         self.assertEqual(
             checks.run_checks(app_configs=self.apps.get_app_configs()),
@@ -1570,6 +1570,34 @@ class ChecksTest(SimpleTestCase):
                 )
             ],
         )
+
+    def test_ordered_queryset_as_manager(self):
+        class TestModel(OrderedModel):
+            objects = OrderedModelQuerySet.as_manager()
+
+        self.assertEqual(
+            checks.run_checks(app_configs=self.apps.get_app_configs()),
+            [],
+        )
+        self.assertIsInstance(TestModel.objects, OrderedModelManager)
+        self.assertFalse(hasattr(TestModel.objects, "as_manager"))
+
+    def test_custom_ordered_queryset_as_manager(self):
+        class CustomQuerySet(OrderedModelQuerySet):
+            def custom_filter(self):
+                return self
+
+        class TestModel(OrderedModel):
+            objects = CustomQuerySet.as_manager()
+
+        self.assertEqual(
+            checks.run_checks(app_configs=self.apps.get_app_configs()),
+            [],
+        )
+        self.assertIsInstance(TestModel.objects, OrderedModelManager)
+        self.assertIsInstance(TestModel.objects.all(), CustomQuerySet)
+        self.assertIsInstance(TestModel.objects.custom_filter(), CustomQuerySet)
+        self.assertTrue(TestModel.objects.deconstruct()[0])
 
     def test_bad_queryset(self):
         # I've swapped the inheritance order here so that the models.QuerySet is returned

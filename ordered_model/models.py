@@ -110,6 +110,14 @@ class OrderedModelQuerySet(models.QuerySet):
             setattr(obj, order_field_name, order_with_respect_to_mapping[key])
         return super().bulk_create(objs, *args, **kwargs)
 
+    def as_manager(cls):
+        manager = OrderedModelManager.from_queryset(cls)()
+        manager._built_with_as_manager = True
+        return manager
+
+    as_manager.queryset_only = True
+    as_manager = classmethod(as_manager)
+
 
 class OrderedModelManager(models.Manager.from_queryset(OrderedModelQuerySet)):
     pass
